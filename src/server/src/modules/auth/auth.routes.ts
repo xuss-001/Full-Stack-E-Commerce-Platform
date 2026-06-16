@@ -313,13 +313,13 @@ router.post("/reset-password", authController.resetPassword);
 /**
  * @swagger
  * /sign-out:
- *   get:
+ *   post:
  *     summary: User sign-out
  *     description: Logs the user out of the application by invalidating their session.
  *     responses:
  *       200:
  *         description: User successfully signed out.
  */
-router.get("/sign-out", authController.signout);
+router.post("/sign-out", authController.signout);
 
 export default router;

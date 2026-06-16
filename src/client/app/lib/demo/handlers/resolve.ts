@@ -96,7 +96,7 @@ function handleAuth(
     return { data: ok({ user, accessToken: "demo-token" }, "Registered") };
   }
 
-  if (pathname === "/auth/sign-out") {
+  if (pathname === "/auth/sign-out" && method === "POST") {
     logoutDemoUser();
     return { data: ok({}, "Signed out") };
   }

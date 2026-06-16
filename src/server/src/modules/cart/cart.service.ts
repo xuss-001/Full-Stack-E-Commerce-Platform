@@ -1,10 +1,14 @@
 import AppError from "@/shared/errors/AppError";
 import { CartRepository } from "./cart.repository";
+import { VariantRepository } from "../variant/variant.repository";
 import prisma from "@/infra/database/database.config";
 import { CART_EVENT } from "@prisma/client";
 
 export class CartService {
-  constructor(private cartRepository: CartRepository) {}
+  constructor(
+    private cartRepository: CartRepository,
+    private variantRepository: VariantRepository
+  ) {}
 
   async getOrCreateCart(userId?: string, sessionId?: string) {
     console.log("🔍 [CART SERVICE] getOrCreateCart called");
@@ -179,6 +183,12 @@ export class CartService {
       throw new AppError(400, "Quantity must be greater than 0");
     }
 
+    const variant = await this.variantRepository.findVariantById(variantId);
+    if (!variant) {
+      console.log("🔍 [CART SERVICE] ERROR: Variant not found");
+      throw new AppError(404, "Variant not found");
+    }
+
     const cart = await this.getOrCreateCart(userId, sessionId);
     console.log("🔍 [CART SERVICE] Cart retrieved for adding item:", cart);
     console.log("🔍 [CART SERVICE] Cart ID:", cart.id);
@@ -188,6 +198,24 @@ export class CartService {
       variantId
     );
     console.log("🔍 [CART SERVICE] Existing item found:", existingItem);
+
+    const totalQuantity = existingItem
+      ? existingItem.quantity + quantity
+      : quantity;
+
+    console.log("🔍 [CART SERVICE] Total quantity after add:", totalQuantity);
+    console.log("🔍 [CART SERVICE] Available stock:", variant.stock);
+
+    if (totalQuantity > variant.stock) {
+      console.log("🔍 [CART SERVICE] ERROR: Insufficient stock");
+      const available = existingItem
+        ? variant.stock - existingItem.quantity
+        : variant.stock;
+      throw new AppError(
+        400,
+        `Insufficient stock: only ${variant.stock} available. You can add ${available} more.`
+      );
+    }
 
     if (existingItem) {
       console.log("🔍 [CART SERVICE] Updating existing item quantity");
@@ -230,7 +258,35 @@ export class CartService {
       throw new AppError(400, "Quantity must be greater than 0");
     }
 
-    const result = this.cartRepository.updateCartItemQuantity(itemId, quantity);
+    const cartItem = await prisma.cartItem.findUnique({
+      where: { id: itemId },
+      include: { variant: true },
+    });
+
+    if (!cartItem) {
+      console.log("🔍 [CART SERVICE] ERROR: Cart item not found");
+      throw new AppError(404, "Cart item not found");
+    }
+
+    console.log(
+      "🔍 [CART SERVICE] Current stock:",
+      cartItem.variant.stock,
+      "Requested quantity:",
+      quantity
+    );
+
+    if (quantity > cartItem.variant.stock) {
+      console.log("🔍 [CART SERVICE] ERROR: Insufficient stock for update");
+      throw new AppError(
+        400,
+        `Insufficient stock: only ${cartItem.variant.stock} available`
+      );
+    }
+
+    const result = await this.cartRepository.updateCartItemQuantity(
+      itemId,
+      quantity
+    );
     console.log("🔍 [CART SERVICE] Update result:", result);
 
     return result;
@@ -240,7 +296,7 @@ export class CartService {
     console.log("🔍 [CART SERVICE] removeFromCart called");
     console.log("🔍 [CART SERVICE] itemId:", itemId);
 
-    const result = this.cartRepository.removeCartItem(itemId);
+    const result = await this.cartRepository.removeCartItem(itemId);
     console.log("🔍 [CART SERVICE] Remove result:", result);
 
     return result;

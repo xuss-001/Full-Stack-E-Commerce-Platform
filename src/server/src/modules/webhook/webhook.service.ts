@@ -31,6 +31,26 @@ export class WebhookService {
     return calculateTotalWithShipping(subtotal);
   }
 
+  private async invalidateCaches() {
+    const patterns = [
+      "dashboard:year-range",
+      "dashboard:stats:*",
+      "products:*",
+      "product:*",
+      "variants:*",
+      "variant:*",
+      "reports:*",
+    ];
+    for (const pattern of patterns) {
+      if (pattern.includes("*")) {
+        const keys = await redisClient.keys(pattern);
+        if (keys.length > 0) await redisClient.del(keys);
+      } else {
+        await redisClient.del(pattern);
+      }
+    }
+  }
+
   async handleCheckoutCompletion(session: any) {
     const fullSession = await stripe.checkout.sessions.retrieve(session.id, {
       expand: ["customer_details", "line_items"],
@@ -86,14 +106,9 @@ export class WebhookService {
           },
         });
         if (updateResult.count === 0) {
-          const variant = await tx.productVariant.findUnique({
-            where: { id: item.variantId },
-            select: { sku: true, stock: true },
-          });
-          const available = variant ? variant.stock : 0;
           throw new AppError(
             400,
-            `Insufficient stock for variant ${variant?.sku ?? item.variantId}: ${item.quantity} requested, only ${available} available`
+            `Insufficient stock for variant ${item.variant.sku}: ${item.quantity} requested`
           );
         }
       }
@@ -164,15 +179,8 @@ export class WebhookService {
 
       // Atomically update Product sales count (no SELECT-then-WRITE race)
       for (const item of cart.cartItems) {
-        const variant = await tx.productVariant.findUnique({
-          where: { id: item.variantId },
-          select: { productId: true },
-        });
-        if (!variant) {
-          throw new AppError(404, `Variant not found: ${item.variantId}`);
-        }
         await tx.product.update({
-          where: { id: variant.productId },
+          where: { id: item.variant.product.id },
           data: { salesCount: { increment: item.quantity } },
         });
       }
@@ -187,10 +195,7 @@ export class WebhookService {
       return { order, payment, transaction, shipment, address };
     });
 
-    // Post-transaction actions
-    await redisClient.del("dashboard:year-range");
-    const keys = await redisClient.keys("dashboard:stats:*");
-    if (keys.length > 0) await redisClient.del(keys);
+    await this.invalidateCaches();
 
     this.cartService.logCartEvent(cart.id, "CHECKOUT_COMPLETED", userId);
 

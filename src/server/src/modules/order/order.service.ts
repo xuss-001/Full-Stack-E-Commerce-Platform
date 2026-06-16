@@ -44,15 +44,6 @@ export class OrderService {
       throw new AppError(403, "You are not authorized to access this cart");
     }
 
-    for (const item of cart.cartItems) {
-      if (item.quantity > item.variant.stock) {
-        throw new AppError(
-          400,
-          `Insufficient stock for ${item.variant.sku}: only ${item.variant.stock} available, but ${item.quantity} requested`
-        );
-      }
-    }
-
     const amount = cart.cartItems.reduce(
       (sum, item) => sum + item.quantity * item.variant.price,
       0
@@ -64,10 +55,23 @@ export class OrderService {
       price: item.variant.price,
     }));
 
-    return this.orderRepository.createOrder({
-      userId,
-      amount,
-      orderItems,
-    });
+    try {
+      const order = await this.orderRepository.createOrder({
+        userId,
+        amount,
+        orderItems,
+      });
+      return order;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message.includes("Insufficient stock")) {
+          throw new AppError(400, error.message);
+        }
+        if (error.message.includes("Variant not found")) {
+          throw new AppError(404, error.message);
+        }
+      }
+      throw error;
+    }
   }
 }

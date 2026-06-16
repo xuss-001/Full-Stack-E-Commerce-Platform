@@ -67,14 +67,22 @@ export class WebhookService {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      // Validate stock
       for (const item of cart.cartItems) {
-        if (item.variant.stock < item.quantity) {
-          throw new AppError(400, `Insufficient stock for variant ${item.variant.sku}: only ${item.variant.stock} available`);
+        const variant = await tx.productVariant.findUnique({
+          where: { id: item.variantId },
+          select: { id: true, stock: true, sku: true },
+        });
+        if (!variant) {
+          throw new AppError(404, `Variant not found: ${item.variantId}`);
+        }
+        if (variant.stock < item.quantity) {
+          throw new AppError(
+            400,
+            `Insufficient stock for variant ${variant.sku}: only ${variant.stock} available`
+          );
         }
       }
 
-      // Create Order and OrderItems
       const order = await tx.order.create({
         data: {
           id: fullSession.id,
@@ -149,11 +157,19 @@ export class WebhookService {
         }
         await tx.productVariant.update({
           where: { id: item.variantId },
-          data: { stock: variant.stock - item.quantity },
+          data: { stock: { decrement: item.quantity } },
         });
         await tx.product.update({
           where: { id: variant.product.id },
-          data: { salesCount: variant.product.salesCount + item.quantity },
+          data: { salesCount: { increment: item.quantity } },
+        });
+        await tx.stockMovement.create({
+          data: {
+            variantId: item.variantId,
+            quantity: -item.quantity,
+            reason: "order",
+            userId,
+          },
         });
       }
 

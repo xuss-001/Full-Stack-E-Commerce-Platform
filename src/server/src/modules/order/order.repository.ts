@@ -35,7 +35,6 @@ export class OrderRepository {
     orderItems: { variantId: string; quantity: number; price: number }[];
   }) {
     return prisma.$transaction(async (tx) => {
-      // Validate stock for all variants
       for (const item of data.orderItems) {
         const variant = await tx.productVariant.findUnique({
           where: { id: item.variantId },
@@ -49,7 +48,6 @@ export class OrderRepository {
         }
       }
 
-      // Create order
       const order = await tx.order.create({
         data: {
           userId: data.userId,
@@ -64,7 +62,6 @@ export class OrderRepository {
         },
       });
 
-      // Update stock and sales count
       for (const item of data.orderItems) {
         const variant = await tx.productVariant.findUnique({
           where: { id: item.variantId },
@@ -73,11 +70,19 @@ export class OrderRepository {
         if (variant) {
           await tx.productVariant.update({
             where: { id: item.variantId },
-            data: { stock: variant.stock - item.quantity },
+            data: { stock: { decrement: item.quantity } },
           });
           await tx.product.update({
             where: { id: variant.product.id },
-            data: { salesCount: variant.product.salesCount + item.quantity },
+            data: { salesCount: { increment: item.quantity } },
+          });
+          await tx.stockMovement.create({
+            data: {
+              variantId: item.variantId,
+              quantity: -item.quantity,
+              reason: "order",
+              userId: data.userId,
+            },
           });
         }
       }

@@ -1,3 +1,5 @@
+export const SHIPPING_RATE = 0.01;
+
 export const cookieParserOptions = {};
 
 export const cookieOptions = {

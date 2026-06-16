@@ -1,6 +1,7 @@
 import AppError from "@/shared/errors/AppError";
 import { OrderRepository } from "./order.repository";
 import prisma from "@/infra/database/database.config";
+import { SHIPPING_RATE } from "@/shared/constants";
 
 export class OrderService {
   constructor(private orderRepository: OrderRepository) {}
@@ -44,10 +45,12 @@ export class OrderService {
       throw new AppError(403, "You are not authorized to access this cart");
     }
 
-    const amount = cart.cartItems.reduce(
+    const subtotal = cart.cartItems.reduce(
       (sum, item) => sum + item.quantity * item.variant.price,
       0
     );
+    const shippingFee = subtotal * SHIPPING_RATE;
+    const amount = subtotal + shippingFee;
 
     const orderItems = cart.cartItems.map((item) => ({
       variantId: item.variantId,

@@ -10,6 +10,7 @@ import redisClient from "@/infra/cache/redis";
 import { makeLogsService } from "../logs/logs.factory";
 import { CartService } from "../cart/cart.service";
 import { CartRepository } from "../cart/cart.repository";
+import { SHIPPING_RATE } from "@/shared/constants";
 
 const prisma = new PrismaClient();
 
@@ -18,11 +19,17 @@ export class WebhookService {
   private repo = new CartRepository();
   private cartService = new CartService(this.repo);
 
-  private async calculateOrderAmount(cart: any) {
+  private calculateSubtotal(cart: any) {
     return cart.cartItems.reduce(
       (sum: number, item: any) => sum + item.variant.price * item.quantity,
       0
     );
+  }
+
+  private calculateOrderAmount(cart: any) {
+    const subtotal = this.calculateSubtotal(cart);
+    const shippingFee = subtotal * SHIPPING_RATE;
+    return subtotal + shippingFee;
   }
 
   async handleCheckoutCompletion(session: any) {
@@ -61,7 +68,7 @@ export class WebhookService {
       throw new AppError(400, "Cart is empty or not found");
     }
 
-    const amount = await this.calculateOrderAmount(cart);
+    const amount = this.calculateOrderAmount(cart);
     if (Math.abs(amount - (fullSession.amount_total ?? 0) / 100) > 0.01) {
       throw new AppError(400, "Amount mismatch between cart and session");
     }

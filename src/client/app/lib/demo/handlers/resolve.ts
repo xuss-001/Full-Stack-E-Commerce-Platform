@@ -281,10 +281,13 @@ function handleCheckout() {
     };
   }
 
-  const amount = cart.cartItems.reduce(
+  const SHIPPING_RATE = 0.01;
+  const subtotal = cart.cartItems.reduce(
     (sum, i) => sum + i.variant.price * i.quantity,
     0
   );
+  const shippingFee = subtotal * SHIPPING_RATE;
+  const amount = subtotal + shippingFee;
 
   const order: DemoOrder = {
     id: demoId("demo-order"),

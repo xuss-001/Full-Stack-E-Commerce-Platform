@@ -1,6 +1,7 @@
 import stripe from "@/infra/payment/stripe";
 import AppError from "@/shared/errors/AppError";
 import prisma from "@/infra/database/database.config";
+import { SHIPPING_RATE } from "@/shared/constants";
 
 const PLACEHOLDER_IMAGE = "https://via.placeholder.com/150";
 
@@ -26,6 +27,13 @@ export class CheckoutService {
       }
     }
 
+    const subtotal = cart.cartItems.reduce(
+      (sum: number, item: any) => sum + item.variant.price * item.quantity,
+      0
+    );
+
+    const shippingFee = subtotal * SHIPPING_RATE;
+
     const lineItems = cart.cartItems.map((item: any) => {
       const imageUrl = validImage(safeImage(item.variant.product.images));
 
@@ -42,6 +50,20 @@ export class CheckoutService {
         quantity: item.quantity,
       };
     });
+
+    if (shippingFee > 0) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: `Shipping (${(SHIPPING_RATE * 100).toFixed(0)}%)`,
+            metadata: { type: "shipping" },
+          },
+          unit_amount: Math.round(shippingFee * 100),
+        },
+        quantity: 1,
+      });
+    }
 
     const isProduction = process.env.NODE_ENV === "production";
 

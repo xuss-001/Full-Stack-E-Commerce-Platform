@@ -23,10 +23,13 @@ export class PaymentService {
     return payment;
   }
 
-  async deletePayment(paymentId: string) {
+  async deletePayment(paymentId: string, userId: string) {
     const payment = await this.paymentRepository.findPaymentById(paymentId);
     if (!payment) {
       throw new AppError(404, "Payment not found");
+    }
+    if (payment.userId !== userId) {
+      throw new AppError(403, "You are not authorized to delete this payment");
     }
     return this.paymentRepository.deletePayment(paymentId);
   }

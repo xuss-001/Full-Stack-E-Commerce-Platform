@@ -39,7 +39,11 @@ export class PaymentController {
 
   deletePayment = asyncHandler(async (req: Request, res: Response) => {
     const { paymentId } = req.params;
-    await this.paymentService.deletePayment(paymentId);
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(400, "User not found");
+    }
+    await this.paymentService.deletePayment(paymentId, userId);
     sendResponse(res, 200, { message: "Payment deleted successfully" });
     const start = Date.now();
     const end = Date.now();

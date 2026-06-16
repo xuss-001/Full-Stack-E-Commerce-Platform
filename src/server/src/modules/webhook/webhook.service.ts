@@ -73,10 +73,28 @@ export class WebhookService {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      // Validate stock
+      // Atomically deduct stock for each variant — uses row-level locking
+      // via UPDATE ... WHERE id = ? AND stock >= qty to prevent overselling.
       for (const item of cart.cartItems) {
-        if (item.variant.stock < item.quantity) {
-          throw new AppError(400, `Insufficient stock for variant ${item.variant.sku}: only ${item.variant.stock} available`);
+        const updateResult = await tx.productVariant.updateMany({
+          where: {
+            id: item.variantId,
+            stock: { gte: item.quantity },
+          },
+          data: {
+            stock: { decrement: item.quantity },
+          },
+        });
+        if (updateResult.count === 0) {
+          const variant = await tx.productVariant.findUnique({
+            where: { id: item.variantId },
+            select: { sku: true, stock: true },
+          });
+          const available = variant ? variant.stock : 0;
+          throw new AppError(
+            400,
+            `Insufficient stock for variant ${variant?.sku ?? item.variantId}: ${item.quantity} requested, only ${available} available`
+          );
         }
       }
 
@@ -144,22 +162,18 @@ export class WebhookService {
         },
       });
 
-      // Update Variant Stock and Product Sales Count
+      // Atomically update Product sales count (no SELECT-then-WRITE race)
       for (const item of cart.cartItems) {
         const variant = await tx.productVariant.findUnique({
           where: { id: item.variantId },
-          select: { stock: true, product: { select: { id: true, salesCount: true } } },
+          select: { productId: true },
         });
         if (!variant) {
           throw new AppError(404, `Variant not found: ${item.variantId}`);
         }
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: { stock: variant.stock - item.quantity },
-        });
         await tx.product.update({
-          where: { id: variant.product.id },
-          data: { salesCount: variant.product.salesCount + item.quantity },
+          where: { id: variant.productId },
+          data: { salesCount: { increment: item.quantity } },
         });
       }
 

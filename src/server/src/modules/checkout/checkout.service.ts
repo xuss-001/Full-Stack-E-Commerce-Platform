@@ -20,12 +20,19 @@ export class CheckoutService {
   constructor() {}
 
   async createStripeSession(cart: any, userId: string) {
-    // Validate stock for all cart items
+    // Validate stock for all cart items (real-time DB read, not cart snapshot)
     for (const item of cart.cartItems) {
-      if (item.variant.stock < item.quantity) {
+      const variant = await prisma.productVariant.findUnique({
+        where: { id: item.variantId },
+        select: { sku: true, stock: true },
+      });
+      if (!variant) {
+        throw new AppError(404, `Variant not found: ${item.variantId}`);
+      }
+      if (variant.stock < item.quantity) {
         throw new AppError(
           400,
-          `Insufficient stock for variant ${item.variant.sku}: only ${item.variant.stock} available`
+          `Insufficient stock for variant ${variant.sku}: only ${variant.stock} available`
         );
       }
     }

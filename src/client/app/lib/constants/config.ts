@@ -1,6 +1,8 @@
 const DEV_API_URL = "http://localhost:5000/api/v1";
 const DEV_SOCKET_URL = "http://localhost:5000";
 
+export const SHIPPING_RATE = 0.01;
+
 export const API_BASE_URL =
   process.env.NODE_ENV === "production"
     ? process.env.NEXT_PUBLIC_API_URL_PROD || DEV_API_URL

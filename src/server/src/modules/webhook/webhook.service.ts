@@ -10,7 +10,7 @@ import redisClient from "@/infra/cache/redis";
 import { makeLogsService } from "../logs/logs.factory";
 import { CartService } from "../cart/cart.service";
 import { CartRepository } from "../cart/cart.repository";
-import { SHIPPING_RATE } from "@/shared/constants";
+import { calculateTotalWithShipping } from "@/shared/utils/shipping";
 
 const prisma = new PrismaClient();
 
@@ -28,8 +28,7 @@ export class WebhookService {
 
   private calculateOrderAmount(cart: any) {
     const subtotal = this.calculateSubtotal(cart);
-    const shippingFee = subtotal * SHIPPING_RATE;
-    return subtotal + shippingFee;
+    return calculateTotalWithShipping(subtotal);
   }
 
   async handleCheckoutCompletion(session: any) {

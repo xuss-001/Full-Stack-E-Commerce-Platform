@@ -9,6 +9,7 @@ import {
   setDemoState,
 } from "../index";
 import type { DemoCartItem, DemoOrder } from "../types";
+import { SHIPPING_RATE } from "../../constants/config";
 
 type DemoRequest = {
   url: string;
@@ -281,7 +282,6 @@ function handleCheckout() {
     };
   }
 
-  const SHIPPING_RATE = 0.01;
   const subtotal = cart.cartItems.reduce(
     (sum, i) => sum + i.variant.price * i.quantity,
     0

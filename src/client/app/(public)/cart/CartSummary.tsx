@@ -8,10 +8,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/hooks/useAuth";
 import { isDemoMode } from "@/app/lib/demo";
+import { SHIPPING_RATE } from "@/app/lib/constants/config";
 
 interface CartSummaryProps {
   subtotal: number;
-  shippingRate?: number;
   currency?: string;
   totalItems: number;
   cartId: string;
@@ -19,7 +19,6 @@ interface CartSummaryProps {
 
 const CartSummary: React.FC<CartSummaryProps> = ({
   subtotal,
-  shippingRate = 0.01,
   currency = "$",
   totalItems,
 }) => {
@@ -37,8 +36,8 @@ const CartSummary: React.FC<CartSummaryProps> = ({
   const [initiateCheckout, { isLoading }] = useInitiateCheckoutMutation();
 
   const shippingFee = useMemo(
-    () => subtotal * shippingRate,
-    [subtotal, shippingRate]
+    () => subtotal * SHIPPING_RATE,
+    [subtotal]
   );
   const total = useMemo(() => subtotal + shippingFee, [subtotal, shippingFee]);
 
@@ -94,7 +93,7 @@ const CartSummary: React.FC<CartSummaryProps> = ({
           </span>
         </div>
         <div className="flex justify-between text-gray-700">
-          <span>Shipping ({(shippingRate * 100).toFixed(0)}%)</span>
+          <span>Shipping ({(SHIPPING_RATE * 100).toFixed(0)}%)</span>
           <span className="font-medium text-gray-800">
             {currency}
             {shippingFee.toFixed(2)}

@@ -1,7 +1,10 @@
 import stripe from "@/infra/payment/stripe";
 import AppError from "@/shared/errors/AppError";
 import prisma from "@/infra/database/database.config";
-import { SHIPPING_RATE } from "@/shared/constants";
+import {
+  calculateShippingFee,
+  formatShippingLabel,
+} from "@/shared/utils/shipping";
 
 const PLACEHOLDER_IMAGE = "https://via.placeholder.com/150";
 
@@ -32,7 +35,7 @@ export class CheckoutService {
       0
     );
 
-    const shippingFee = subtotal * SHIPPING_RATE;
+    const shippingFee = calculateShippingFee(subtotal);
 
     const lineItems = cart.cartItems.map((item: any) => {
       const imageUrl = validImage(safeImage(item.variant.product.images));
@@ -56,7 +59,7 @@ export class CheckoutService {
         price_data: {
           currency: "usd",
           product_data: {
-            name: `Shipping (${(SHIPPING_RATE * 100).toFixed(0)}%)`,
+            name: formatShippingLabel(),
             metadata: { type: "shipping" },
           },
           unit_amount: Math.round(shippingFee * 100),

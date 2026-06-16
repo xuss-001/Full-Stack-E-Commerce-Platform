@@ -1,7 +1,9 @@
 import stripe from "@/infra/payment/stripe";
 import AppError from "@/shared/errors/AppError";
 import prisma from "@/infra/database/database.config";
-import {
+for (const item of cart.cartItems) {
+  const variant = await prisma.productVariant.findUnique({ ... }); // 每个商品查一次
+}import {
   calculateShippingFee,
   formatShippingLabel,
 } from "@/shared/utils/shipping";
@@ -20,12 +22,16 @@ export class CheckoutService {
   constructor() {}
 
   async createStripeSession(cart: any, userId: string) {
-    // Validate stock for all cart items (real-time DB read, not cart snapshot)
+    // Validate stock for all cart items (single batch query, not N+1)
+    const variantIds = cart.cartItems.map((item: any) => item.variantId);
+    const variants = await prisma.productVariant.findMany({
+      where: { id: { in: variantIds } },
+      select: { id: true, sku: true, stock: true },
+    });
+    const variantMap = new Map(variants.map((v) => [v.id, v]));
+
     for (const item of cart.cartItems) {
-      const variant = await prisma.productVariant.findUnique({
-        where: { id: item.variantId },
-        select: { sku: true, stock: true },
-      });
+      const variant = variantMap.get(item.variantId);
       if (!variant) {
         throw new AppError(404, `Variant not found: ${item.variantId}`);
       }

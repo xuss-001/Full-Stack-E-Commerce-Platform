@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import prisma from "@/infra/database/database.config";
 import { User } from "../types/userTypes";
+import { tokenUtils } from "../utils/authUtils";
 
 const optionalAuth = async (
   req: Request,
@@ -27,6 +28,12 @@ const optionalAuth = async (
   }
 
   try {
+    const isBlacklisted = await tokenUtils.isTokenBlacklisted(accessToken);
+    if (isBlacklisted) {
+      console.log("🔍 [OPTIONAL AUTH] Token is blacklisted, skipping auth");
+      return next();
+    }
+
     const secret = process.env.ACCESS_TOKEN_SECRET!;
     if (!secret) {
       console.log(

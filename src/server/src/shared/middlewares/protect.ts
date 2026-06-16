@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import AppError from "../errors/AppError";
 import prisma from "@/infra/database/database.config";
 import { User } from "../types/userTypes";
+import { tokenUtils } from "../utils/authUtils";
 
 const protect = async (
   req: Request,
@@ -14,6 +15,11 @@ const protect = async (
     console.log("accessToken: ", accessToken);
     if (!accessToken) {
       return next(new AppError(401, "Unauthorized, please log in"));
+    }
+
+    const isBlacklisted = await tokenUtils.isTokenBlacklisted(accessToken);
+    if (isBlacklisted) {
+      return next(new AppError(401, "Token has been revoked, please log in"));
     }
 
     const decoded = jwt.verify(

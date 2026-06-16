@@ -95,6 +95,7 @@ export class AuthController {
   signout = asyncHandler(async (req: Request, res: Response): Promise<void> => {
     const start = Date.now();
     const refreshToken = req?.cookies?.refreshToken;
+    const accessToken = req?.cookies?.accessToken;
     const userId = req.user?.id;
 
     if (refreshToken) {
@@ -104,6 +105,17 @@ export class AuthController {
         const ttl = decoded.absExp - now;
         if (ttl > 0) {
           await tokenUtils.blacklistToken(refreshToken, ttl);
+        }
+      }
+    }
+
+    if (accessToken) {
+      const decoded: any = jwt.decode(accessToken);
+      if (decoded && decoded.exp) {
+        const now = Math.floor(Date.now() / 1000);
+        const ttl = decoded.exp - now;
+        if (ttl > 0) {
+          await tokenUtils.blacklistToken(accessToken, ttl);
         }
       }
     }

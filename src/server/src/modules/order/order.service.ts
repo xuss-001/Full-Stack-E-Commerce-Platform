@@ -44,6 +44,15 @@ export class OrderService {
       throw new AppError(403, "You are not authorized to access this cart");
     }
 
+    for (const item of cart.cartItems) {
+      if (item.quantity > item.variant.stock) {
+        throw new AppError(
+          400,
+          `Insufficient stock for ${item.variant.sku}: only ${item.variant.stock} available, but ${item.quantity} requested`
+        );
+      }
+    }
+
     const amount = cart.cartItems.reduce(
       (sum, item) => sum + item.quantity * item.variant.price,
       0

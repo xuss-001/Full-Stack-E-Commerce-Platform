@@ -318,6 +318,57 @@ export class CartService {
     const userCart = await this.getOrCreateCart(userId);
     console.log("🔍 [CART SERVICE] User cart retrieved:", userCart);
 
+    console.log("🔍 [CART SERVICE] Validating stock before merge...");
+    for (const sessionItem of sessionCart.cartItems) {
+      const existingItem = userCart.cartItems.find(
+        (item) => item.variantId === sessionItem.variantId
+      );
+
+      const totalQuantity = existingItem
+        ? existingItem.quantity + sessionItem.quantity
+        : sessionItem.quantity;
+
+      console.log(
+        `🔍 [CART SERVICE] Validating variant ${sessionItem.variantId}: ` +
+          `session qty=${sessionItem.quantity}, ` +
+          `existing qty=${existingItem?.quantity || 0}, ` +
+          `total qty=${totalQuantity}`
+      );
+
+      const variant = await this.variantRepository.findVariantById(
+        sessionItem.variantId
+      );
+
+      if (!variant) {
+        console.log(
+          `🔍 [CART SERVICE] ERROR: Variant ${sessionItem.variantId} not found`
+        );
+        throw new AppError(
+          404,
+          `Variant ${sessionItem.variantId} not found`
+        );
+      }
+
+      console.log(
+        `🔍 [CART SERVICE] Available stock for variant ${sessionItem.variantId}: ${variant.stock}`
+      );
+
+      if (totalQuantity > variant.stock) {
+        console.log(
+          `🔍 [CART SERVICE] ERROR: Insufficient stock for variant ${sessionItem.variantId}`
+        );
+        const available = existingItem
+          ? variant.stock - existingItem.quantity
+          : variant.stock;
+        throw new AppError(
+          400,
+          `Insufficient stock for ${variant.sku}: only ${variant.stock} available. You can add ${available} more.`
+        );
+      }
+    }
+
+    console.log("🔍 [CART SERVICE] All stock validations passed");
+
     await this.cartRepository.mergeCarts(sessionCart.id, userCart.id);
     console.log("🔍 [CART SERVICE] Carts merged successfully");
   }
